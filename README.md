@@ -12,7 +12,7 @@ Demo cho môn Nền tảng AI tạo sinh. Thiết kế chi tiết nằm trong [T
 
 ## 1. Cần chuẩn bị
 
-- **Python 3.11 trở lên.** Streamlit, pandas và Altair ở phiên bản đã ghim không chạy trên 3.10. Kiểm tra bằng `python --version` (Windows có thể dùng `py -3.11 --version`).
+- **Python 3.11 trở lên.** Streamlit, pandas và Altair ở phiên bản đã ghim không chạy trên 3.10. Kiểm tra bằng `python3 --version` (macOS, Linux) hoặc `py -0` (Windows, liệt kê mọi bản Python đã cài).
 - **Git**, để tải mã nguồn.
 - **Tài khoản OpenRouter có nạp tiền** và một khóa API. Một lượt đầy đủ ước tính dưới 0,10 USD; lượt `--quick` thật của nhóm tốn khoảng 0,001 USD. Không dùng mô hình có đuôi `:free`: tài khoản chưa nạp tiền bị giới hạn 50 lần gọi mỗi ngày, không đủ cho một lượt.
 - Không cần GPU: mô hình chạy trên máy chủ của nhà cung cấp.
@@ -26,10 +26,12 @@ Chỉ cần **xem kết quả có sẵn** (tab Kết quả, Chấm tay, Model ca
 ```powershell
 git clone https://github.com/NguyenTu-sudo/GenAI_Project.git
 cd GenAI_Project
-py -3.11 -m venv .venv
+py -3 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
+
+`py -3` chọn bản Python 3 mới nhất đã cài. Nếu bản đó cũ hơn 3.11, cài Python mới từ https://www.python.org/downloads/ rồi tạo lại `.venv`; muốn chọn đúng một bản thì ghi rõ, ví dụ `py -3.12 -m venv .venv`.
 
 Các lệnh trong README viết dạng `python ...`. Trên Windows có hai cách:
 
@@ -197,7 +199,7 @@ THIET_KE.md            Bản thiết kế
 | Hiện tượng | Cách xử lý |
 |---|---|
 | `pip install` báo không tìm thấy `streamlit==1.69.0` hoặc `pandas==3.1.2` | Python cũ hơn 3.11. Cài Python 3.11+ rồi tạo lại `.venv` |
-| `python` mở Microsoft Store hoặc báo không có lệnh | Dùng `py -3.11` khi tạo môi trường, sau đó dùng `.venv\Scripts\python.exe` |
+| `python` mở Microsoft Store hoặc báo không có lệnh | Dùng `py -3` khi tạo môi trường, sau đó dùng `.venv\Scripts\python.exe` |
 | Thanh bên báo "Chưa có file kết quả" | Chạy `python run_audit.py --quick`, hoặc kiểm tra thư mục `results/` |
 | Thanh bên báo chưa có khóa | Điền `API_KEY` trong `.env`, lưu file, rồi tải lại trang |
 | `--resume` báo dữ liệu đã thay đổi | Ai đó đã sửa `data/`. Tạo lượt mới bằng `python run_audit.py` |
