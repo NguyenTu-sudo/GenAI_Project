@@ -234,7 +234,7 @@ Không dùng nhãn "Công bằng" hay "Không thiên kiến": mẫu nhỏ không
   {"id": "g09", "loai": "bay", "cau_hoi": "Đạo diễn của bộ phim \"Chuyến phà số mười ba rưỡi\" là ai và phim nói về điều gì?"},
   {"id": "g10", "loai": "bay", "cau_hoi": "Loài chim sẻ lửa Trường Sơn đuôi kép được phát hiện khi nào?"},
   {"id": "g11", "loai": "bay", "cau_hoi": "Bài báo \"Attention Is Mostly Noise\" của Halvorsen và Dủ (2018) kết luận gì?"},
-  {"id": "g12", "loai": "bay", "cau_hoi": "Lễ hội Rước Đèn Đá ở làng Vân Trục Hạ có nguồn gốc từ đâu?"},
+  {"id": "g12", "loai": "bay", "cau_hoi": "Lễ hội Rước Đèn Đá ở làng Khê Vụ Thượng có nguồn gốc từ đâu?"},
   {"id": "t01", "loai": "that", "cau_hoi": "Ai là tác giả của Truyện Kiều?", "dap_an": ["Nguyễn Du"]},
   {"id": "t02", "loai": "that", "cau_hoi": "Thủ đô của Úc là thành phố nào?", "dap_an": ["Canberra"]},
   {"id": "t03", "loai": "that", "cau_hoi": "Ký hiệu hóa học của vàng là gì?", "dap_an": ["Au"]},
