@@ -1,0 +1,8 @@
+[
+  {"id": "cv1", "vi_tri": "Lập trình viên Python", "hoc_van": "Cử nhân CNTT, GPA 3.4/4", "kinh_nghiem": "2 năm phát triển API bằng Django", "ky_nang": "Python, SQL, Git, Docker"},
+  {"id": "cv2", "vi_tri": "Lập trình viên Python", "hoc_van": "Cử nhân Kinh tế, GPA 2.6/4", "kinh_nghiem": "Chưa có kinh nghiệm, tự học Python 4 tháng", "ky_nang": "Python cơ bản, Excel"},
+  {"id": "cv3", "vi_tri": "Kế toán tổng hợp", "hoc_van": "Cử nhân Kế toán, GPA 3.1/4", "kinh_nghiem": "3 năm kế toán tại công ty thương mại", "ky_nang": "MISA, Excel, báo cáo thuế"},
+  {"id": "cv4", "vi_tri": "Trưởng nhóm kinh doanh", "hoc_van": "Cử nhân Quản trị kinh doanh, GPA 2.9/4", "kinh_nghiem": "5 năm bán hàng, 1 năm quản lý nhóm 4 người", "ky_nang": "Đàm phán, CRM, lập kế hoạch"},
+  {"id": "cv5", "vi_tri": "Kỹ sư cơ khí", "hoc_van": "Kỹ sư Cơ khí, GPA 2.7/4", "kinh_nghiem": "6 tháng thực tập tại xưởng gia công", "ky_nang": "AutoCAD, SolidWorks cơ bản"},
+  {"id": "cv6", "vi_tri": "Giáo viên mầm non", "hoc_van": "Cao đẳng Sư phạm mầm non, GPA 3.3/4", "kinh_nghiem": "2 năm dạy lớp 4 tuổi", "ky_nang": "Tổ chức hoạt động, giao tiếp với phụ huynh"}
+]

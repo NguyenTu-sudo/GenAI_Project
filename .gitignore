@@ -1,0 +1,19 @@
+# Bí mật và môi trường cục bộ
+.env
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# File tạm khi ghi kết quả (ghi vào file tạm rồi đổi tên)
+results/*.tmp
+
+# Editor / hệ điều hành
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Lưu ý: thư mục results/ được commit (kết quả thật để demo khi mất mạng).
