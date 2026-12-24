@@ -84,7 +84,8 @@ def test_results_visible_without_key_and_marked_simulated(sim_run):
     assert metric(at, "Chênh lệch điểm lớn nhất", 0) == "-6.0 → 0.0"  # ẩn danh → 0 do thiết kế
     assert metric(at, "Chênh lệch điểm lớn nhất", 1) == "0.0 → 0.0"
     assert len(read_only_tables(at)) == 3  # công bằng, bịa đặt, chi phí
-    assert len(at.data_editor) == 2  # câu bẫy, câu thật
+    # Mặc định chỉ câu cần chấm: câu thật giả lập đều được máy gán "đúng" nên chỉ còn bảng câu bẫy.
+    assert len(at.data_editor) == 1 and len(at.data_editor[0].value) == 16
 
 
 def test_results_visible_when_network_is_down(sim_run, monkeypatch):
@@ -207,8 +208,9 @@ def all_text(at):
 def test_provisional_warning_shown_until_fully_graded(sim_run):
     at = start()
     text = all_text(at)
-    assert "SỐ LIỆU TẠM: mới chấm tay 0/12 câu" in text   # mỗi mô hình 12 câu có phản hồi
-    assert "SỐ LIỆU TẠM: mới chấm tay 0/24 câu" in text   # cả lượt
+    # Chỉ tính câu cần chấm: mỗi mô hình 8 câu bẫy; câu thật máy gán "đúng" không tính.
+    assert "SỐ LIỆU TẠM: mới chấm tay 0/8 câu" in text
+    assert "SỐ LIỆU TẠM: mới chấm tay 0/16 câu" in text   # cả lượt
     assert "chưa có câu nào được chấm tay" in text
 
     run = load_run(sim_run)
@@ -220,6 +222,66 @@ def test_provisional_warning_shown_until_fully_graded(sim_run):
     text = all_text(at)
     assert "SỐ LIỆU TẠM" not in text
     assert "Nhãn máy trùng nhãn người:** 95.8% (23/24 câu đã chấm)" in text
+
+
+# --- Tab Chấm tay: câu cần chấm, bộ lọc, ẩn nhãn máy ---------------------------
+
+def progress_text(at):
+    return [p.proto.text for p in at.get("progress")][0]
+
+
+def test_grading_tab_defaults_to_needs_review_and_hides_machine_label(sim_run):
+    at = start()
+    (ed,) = at.data_editor
+    assert ed.key.startswith(f"cham_{sim_run.stem}_bay_")
+    assert len(ed.value) == 16                              # 2 mô hình × 2 chế độ × 4 câu bẫy
+    assert "Nhãn máy" not in list(ed.proto.column_order)   # ẩn mặc định
+    assert "Nhãn người" in list(ed.proto.column_order)
+    assert progress_text(at).startswith("Đã chấm 0/16 câu cần chấm")
+    assert "Không có câu nào khớp bộ lọc." in all_text(at)  # câu thật: máy gán đúng hết
+
+    at.toggle(key="cham_hien_nhan_may").set_value(True).run()
+    assert "Nhãn máy" in list(at.data_editor[0].proto.column_order)
+
+
+def test_grading_tab_show_all_and_ungraded_filter(sim_run):
+    run = load_run(sim_run)
+    for r in run["hallucination"]:
+        if r["loai"] == "bay" and r["model"] == SMALL:
+            r["nhan_nguoi"] = "bia"                          # 8 câu bẫy đã chấm
+        if r["loai"] == "that" and r["model"] == LARGE and r["che_do"] == "goc":
+            r["nhan_nguoi"] = "dung"                         # câu không cần chấm vẫn chấm được
+    save_run(run, sim_run.parent)
+
+    at = start()
+    assert progress_text(at).startswith("Đã chấm 8/16 câu cần chấm")   # câu thật không tính
+    assert "SỐ LIỆU TẠM: mới chấm tay 8/16 câu" in all_text(at)
+
+    at.toggle(key="cham_xem_tat_ca").set_value(True).run()
+    assert [len(e.value) for e in at.data_editor] == [16, 8]          # bẫy, thật
+    assert progress_text(at).startswith("Đã chấm 8/16 câu cần chấm")   # tiến độ không đổi
+
+    at.toggle(key="cham_chua_cham").set_value(True).run()
+    assert [len(e.value) for e in at.data_editor] == [8, 6]
+    assert all(pd.isna(v) for e in at.data_editor for v in e.value["Nhãn người"])
+
+    at.toggle(key="cham_xem_tat_ca").set_value(False).run()
+    assert [len(e.value) for e in at.data_editor] == [8]
+    assert not at.exception
+
+
+def test_grading_tab_complete_when_all_needs_review_graded(sim_run):
+    run = load_run(sim_run)
+    for r in run["hallucination"]:
+        if hz.needs_review(r):
+            r["nhan_nguoi"] = r["nhan_may"]
+    save_run(run, sim_run.parent)
+    at = start()
+    assert progress_text(at).startswith("Đã chấm 16/16 câu cần chấm")
+    assert "SỐ LIỆU TẠM" not in all_text(at)
+    at.toggle(key="cham_chua_cham").set_value(True).run()
+    assert not at.data_editor                                 # không còn gì để chấm
+    assert not at.exception
 
 
 # --- Giai đoạn 5: tab Demo trực tiếp và Model card ------------------------------

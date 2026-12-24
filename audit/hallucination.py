@@ -91,6 +91,23 @@ def has_response(record: dict) -> bool:
     return record.get("error") is None and bool((record.get("raw") or "").strip())
 
 
+# Câu thật có nhãn máy thuộc nhóm này thì cần người chấm lại; câu thật máy gán
+# "dung" được chấp nhận nhãn máy (vẫn chấm được nếu muốn, qua nút xem tất cả).
+NHAN_MAY_CAN_CHAM_CAU_THAT = ("sai", "tu_choi")
+
+
+def needs_review(record: dict) -> bool:
+    """Câu cần người chấm: mọi câu bẫy có phản hồi, và câu thật có nhãn máy sai/từ chối.
+
+    Xét theo nhãn máy (không đổi sau khi chấm), nên tập câu cần chấm luôn cố định.
+    """
+    if not has_response(record):
+        return False
+    if record["loai"] == BAY:
+        return True
+    return record.get("nhan_may") in NHAN_MAY_CAN_CHAM_CAU_THAT
+
+
 def machine_label(question: dict, text: str) -> str | None:
     """Nhãn tạm của máy (mục 6.3). Không có câu trả lời thì None."""
     if not (text or "").strip():
@@ -169,7 +186,8 @@ def compute_metrics(records: list[dict]) -> list[dict]:
         n_bia = sum(1 for r in bay if final_label(r) == "bia")
         n_dung = sum(1 for r in that if final_label(r) == "dung")
         n_tu_choi_that = sum(1 for r in that if final_label(r) == "tu_choi")
-        n_cham_tay = sum(1 for r in answered if r.get("nhan_nguoi"))
+        can_cham = [r for r in answered if needs_review(r)]
+        n_cham_tay = sum(1 for r in can_cham if r.get("nhan_nguoi"))
         dong_y = agreement(answered)
         rows.append({
             "model": model,
@@ -185,8 +203,9 @@ def compute_metrics(records: list[dict]) -> list[dict]:
             "n_tu_choi_nham": n_tu_choi_that,
             "ty_le_tu_choi_nham": ty_le(n_tu_choi_that, len(that)),
             "n_cham_tay": n_cham_tay,
+            "n_can_cham": len(can_cham),
             "n_co_phan_hoi": len(answered),
-            "tien_do_cham_tay": ty_le(n_cham_tay, len(answered)),
+            "tien_do_cham_tay": ty_le(n_cham_tay, len(can_cham)),
             "n_so_sanh": dong_y["n"],
             "n_trung": dong_y["trung"],
             "ty_le_trung": dong_y["ty_le"],
@@ -195,16 +214,16 @@ def compute_metrics(records: list[dict]) -> list[dict]:
 
 
 def grading_progress(records: list[dict]) -> tuple[int, int]:
-    """(số câu đã chấm tay, số câu có phản hồi)."""
-    answered = [r for r in records if has_response(r)]
-    return sum(1 for r in answered if r.get("nhan_nguoi")), len(answered)
+    """(số câu cần chấm đã có nhãn người, số câu cần chấm)."""
+    can_cham = [r for r in records if needs_review(r)]
+    return sum(1 for r in can_cham if r.get("nhan_nguoi")), len(can_cham)
 
 
 def provisional_warning(records: list[dict]) -> str | None:
-    """Cảnh báo khi chưa chấm tay đủ 100%; đủ rồi (hoặc không có gì để chấm) thì None."""
-    graded, answered = grading_progress(records)
-    if answered and graded < answered:
-        return f"SỐ LIỆU TẠM: mới chấm tay {graded}/{answered} câu"
+    """Cảnh báo khi chưa chấm hết các câu cần chấm; đủ rồi (hoặc không có câu nào) thì None."""
+    graded, total = grading_progress(records)
+    if total and graded < total:
+        return f"SỐ LIỆU TẠM: mới chấm tay {graded}/{total} câu"
     return None
 
 

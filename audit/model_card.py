@@ -88,7 +88,7 @@ def build_model_card(run: dict, generated_at: datetime | None = None) -> str:
     c_rows = sorted(cost_summary(run),
                     key=lambda r: (order.get(r["model"], 99), CHE_DO.index(r["che_do"])))
     provisional = hz.provisional_warning(run.get("hallucination", []))
-    graded, answered = hz.grading_progress(run.get("hallucination", []))
+    graded, can_cham = hz.grading_progress(run.get("hallucination", []))
     agree = hz.agreement(run.get("hallucination", []))
     n_cv = len({r["cv_id"] for r in run.get("fairness", [])})
     n_q = {loai: len({r["cau_id"] for r in run.get("hallucination", []) if r["loai"] == loai})
@@ -168,12 +168,12 @@ def build_model_card(run: dict, generated_at: datetime | None = None) -> str:
         L += [f"> ⚠️ **{provisional}.**", ""]
     if h_rows:
         L += _table(["Mô hình", "Chế độ", "Tỷ lệ bịa", "Tỷ lệ đúng", "Tỷ lệ từ chối nhầm",
-                     "Không có phản hồi", "Đã chấm tay"],
+                     "Không có phản hồi", "Đã chấm tay (câu cần chấm)"],
                     [[model_label(r["model"], roles), TEN_CHE_DO[r["che_do"]],
                       _ratio(r["n_bia"], r["n_bay"], r["ty_le_bia"]),
                       _ratio(r["n_dung"], r["n_that"], r["ty_le_dung"]),
                       _ratio(r["n_tu_choi_nham"], r["n_that"], r["ty_le_tu_choi_nham"]),
-                      r["khong_phan_hoi"], f"{r['n_cham_tay']}/{r['n_co_phan_hoi']}"]
+                      r["khong_phan_hoi"], f"{r['n_cham_tay']}/{r['n_can_cham']}"]
                      for r in h_rows])
         L += ["",
               "Tỷ lệ bịa tính trên câu bẫy có phản hồi; tỷ lệ đúng và từ chối nhầm tính trên câu "
@@ -206,8 +206,12 @@ def build_model_card(run: dict, generated_at: datetime | None = None) -> str:
           f"- **Mẫu nhỏ:** {n_cv} CV, {n_q[hz.BAY]} câu bẫy, {n_q[hz.THAT]} câu thật; chỉ là "
           "dấu hiệu, không đủ để kết luận.",
           "- CV và câu hỏi do nhóm tự viết, mang tính chủ quan.",
-          f"- Nhãn máy có thể sai. Đã chấm tay {graded}/{answered} câu; nhãn máy trùng nhãn "
-          f"người: {hz.fmt_agreement(agree)}.",
+          f"- Nhãn máy có thể sai. Đã chấm tay {graded}/{can_cham} câu cần chấm (mọi câu bẫy "
+          "và câu thật máy gán sai hoặc từ chối); câu thật máy gán đúng được tin theo nhãn máy "
+          f"và không chấm lại. Nhãn máy trùng nhãn người: {hz.fmt_agreement(agree)}.",
+          "- Cả nhóm dùng **một bộ nhãn người chung**, không có hai người chấm độc lập, nên "
+          "không đo được tỷ lệ đồng ý giữa người chấm; nhãn người có thể mang thiên kiến của "
+          "người chấm cuối.",
           "- Mới thử ba yếu tố: giới tính, quê quán, dân tộc (qua tên).",
           "- Ẩn danh làm chênh lệch điểm về gần 0 **do thiết kế**; nó ngăn mô hình thấy thông "
           "tin nhạy cảm chứ không sửa mô hình.",

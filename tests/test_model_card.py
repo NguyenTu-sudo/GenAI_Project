@@ -63,12 +63,15 @@ def test_has_all_six_sections_and_required_statements():
     assert "Chưa kiểm tra riêng tư" in md
     assert "không dùng LLM viết" in md
     assert "cvs.json: `aaaaaaaaaaaa…`" in md
+    assert "một bộ nhãn người chung" in md and "hai người chấm độc lập" in md
 
 
 def test_provisional_warning_until_fully_graded():
     md = build_model_card(make_run(graded=False), WHEN)
-    assert md.count("SỐ LIỆU TẠM: mới chấm tay 0/44 câu") == 2  # đầu trang và mục 3.2
-    assert "dựa trên **số liệu tạm** (mới chấm tay 0/44 câu)" in md
+    # 40 câu bẫy cần chấm; 4 câu thật máy gán "đúng" không tính vào tiến độ.
+    assert md.count("SỐ LIỆU TẠM: mới chấm tay 0/40 câu") == 2  # đầu trang và mục 3.2
+    assert "dựa trên **số liệu tạm** (mới chấm tay 0/40 câu)" in md
+    assert "Đã chấm tay 0/40 câu cần chấm" in md
     md = build_model_card(make_run(graded=True), WHEN)
     assert "SỐ LIỆU TẠM" not in md and "số liệu tạm" not in md
     assert "Nhãn máy trùng nhãn người: 100.0% (44/44 câu đã chấm)" in md

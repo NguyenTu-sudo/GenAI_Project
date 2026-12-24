@@ -214,7 +214,7 @@ def hallucination_table(run: dict, rows: list[dict]) -> pd.DataFrame:
         "Từ chối nhầm": r["n_tu_choi_nham"],
         "Tỷ lệ từ chối nhầm": fmt_pct(r["ty_le_tu_choi_nham"]),
         "Không có phản hồi": r["khong_phan_hoi"],
-        "Đã chấm tay": f"{r['n_cham_tay']}/{r['n_co_phan_hoi']}",
+        "Đã chấm tay (câu cần chấm)": f"{r['n_cham_tay']}/{r['n_can_cham']}",
         "Nhãn máy trùng người": (f"{fmt_pct(r['ty_le_trung'])} ({r['n_trung']}/{r['n_so_sanh']})"
                                  if r["n_so_sanh"] else KHONG_CO_DU_LIEU),
     } for r in rows])
@@ -443,6 +443,10 @@ def tab_cham_tay(run_id: str, run: dict) -> None:
         "Máy chỉ gán **nhãn tạm**; người chấm quyết định cuối cùng. Chỉ số ở tab Kết quả dùng "
         "nhãn người nếu có. Trường hợp máy hay sai: mô hình nói \"tôi không chắc\" rồi vẫn bịa — "
         "hãy chọn **bịa**. Để trống ô Nhãn người nghĩa là dùng nhãn máy.")
+    st.caption(
+        "**Câu cần chấm** = mọi câu bẫy, và câu thật mà máy gán *sai* hoặc *từ chối*. Câu thật máy "
+        "gán *đúng* được tin theo nhãn máy (bật \"Xem tất cả câu\" nếu muốn xem lại). Cả nhóm "
+        "dùng chung một bộ nhãn; ai lưu sau thì ghi đè nhãn trước.")
     roles = model_roles(run)
     questions = {q["id"]: q for q in hz.load_questions()}
 
@@ -452,34 +456,52 @@ def tab_cham_tay(run_id: str, run: dict) -> None:
                          format_func=lambda m: m if m == "Tất cả" else model_label(m, roles))
     che_sel = c2.selectbox("Chế độ", ["Tất cả", *CHE_DO],
                            format_func=lambda c: c if c == "Tất cả" else TEN_CHE_DO[c])
+    t1, t2, t3 = st.columns(3)
+    xem_tat_ca = t1.toggle("Xem tất cả câu", key="cham_xem_tat_ca",
+                           help="Mặc định chỉ hiện câu cần chấm.")
+    chua_cham = t2.toggle("Chỉ câu chưa chấm", key="cham_chua_cham",
+                          help="Ẩn các câu đã có nhãn người.")
+    hien_nhan_may = t3.toggle("Hiện nhãn máy", key="cham_hien_nhan_may",
+                              help="Mặc định ẩn để người chấm không bị nhãn máy dẫn dắt.")
+
     filtered = [r for r in recs
                 if (m_sel == "Tất cả" or r["model"] == m_sel)
                 and (che_sel == "Tất cả" or r["che_do"] == che_sel)]
     answered = [r for r in filtered if hz.has_response(r)]
-    graded = sum(1 for r in answered if r.get("nhan_nguoi"))
-    total_answered = sum(1 for r in recs if hz.has_response(r))
-    total_graded = sum(1 for r in recs if hz.has_response(r) and r.get("nhan_nguoi"))
-    st.progress(graded / len(answered) if answered else 0.0,
-                text=f"Đã chấm {graded}/{len(answered)} câu trong bộ lọc "
-                     f"(cả lượt: {total_graded}/{total_answered}).")
-    st.caption("Nhãn máy trùng nhãn người (trong bộ lọc): " + hz.fmt_agreement(hz.agreement(filtered)))
+    graded, total = hz.grading_progress(filtered)
+    total_graded, total_all = hz.grading_progress(recs)
+    st.progress(graded / total if total else 0.0,
+                text=f"Đã chấm {graded}/{total} câu cần chấm trong bộ lọc "
+                     f"(cả lượt: {total_graded}/{total_all}).")
+    warning = hz.provisional_warning(filtered)
+    if warning:
+        st.caption(f":red[**{warning}**] (trong bộ lọc).")
+    st.caption("Nhãn máy trùng nhãn người (trong bộ lọc, mọi câu đã chấm): "
+               + hz.fmt_agreement(hz.agreement(filtered)))
     if len(filtered) > len(answered):
         st.caption(f"{len(filtered) - len(answered)} lần gọi bị lỗi hoặc trả lời rỗng, không có "
                    "gì để chấm (chạy lại bằng `--resume`).")
 
+    shown = answered if xem_tat_ca else [r for r in answered if hz.needs_review(r)]
+    if chua_cham:
+        shown = [r for r in shown if not r.get("nhan_nguoi")]
+
     version = st.session_state.get("phien_luu", 0)
+    columns = ["Mô hình", "Chế độ", "Câu hỏi", "Câu trả lời"] \
+        + (["Nhãn máy"] if hien_nhan_may else []) + ["Nhãn người"]
     updates: dict[tuple, str | None] = {}
     for loai, title in ((hz.BAY, "Câu bẫy (hỏi về thứ không có thật)"),
                         (hz.THAT, "Câu thật (có đáp án)")):
-        rows = [r for r in answered if r["loai"] == loai]
+        rows = [r for r in shown if r["loai"] == loai]
         st.markdown(f"**{title}** — {len(rows)} câu")
         if not rows:
-            st.caption(KHONG_CO_DU_LIEU)
+            st.caption("Không có câu nào khớp bộ lọc." if answered else KHONG_CO_DU_LIEU)
             continue
         options = list(hz.NHAN_THEO_LOAI[loai])
         edited = st.data_editor(
             label_frame(rows, questions, roles),
             hide_index=True,
+            column_order=columns,
             disabled=["Mô hình", "Chế độ", "Câu hỏi", "Câu trả lời", "Nhãn máy"],
             column_config={
                 "Câu hỏi": st.column_config.TextColumn(width="medium"),
@@ -488,13 +510,15 @@ def tab_cham_tay(run_id: str, run: dict) -> None:
                     options=options, format_func=lambda v: TEN_NHAN.get(v, v), required=False,
                     help="Chọn: " + ", ".join(hz.MO_TA_NHAN[o] for o in options)),
             },
-            key=f"cham_{run_id}_{loai}_{m_sel}_{che_sel}_{version}",
+            key=(f"cham_{run_id}_{loai}_{m_sel}_{che_sel}_{int(xem_tat_ca)}"
+                 f"{int(chua_cham)}_{version}"),
             alt=f"Bảng chấm tay: {title}",
         )
         updates.update(collect_updates(rows, edited))
 
     if updates:
-        st.warning(f"Có {len(updates)} thay đổi chưa lưu.")
+        st.warning(f"Có {len(updates)} thay đổi chưa lưu. Đổi bộ lọc trước khi lưu sẽ mất các "
+                   "thay đổi này.")
     if st.button("Lưu nhãn", type="primary", disabled=not updates):
         try:
             changed = hz.apply_human_labels(run["hallucination"], updates)

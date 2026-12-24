@@ -172,8 +172,10 @@ def test_metrics_match_hand_computation_and_use_human_labels():
     assert row["ty_le_dung"] == pytest.approx(0.6)
     assert row["ty_le_tu_choi_nham"] == pytest.approx(0.2)
     assert row["khong_phan_hoi"] == 1
-    assert row["n_cham_tay"] == 2 and row["n_co_phan_hoi"] == 9
-    assert row["tien_do_cham_tay"] == pytest.approx(2 / 9)
+    # Câu cần chấm: 4 câu bẫy có phản hồi + 3 câu thật máy gán sai/từ chối = 7.
+    assert row["n_co_phan_hoi"] == 9 and row["n_can_cham"] == 7
+    assert row["n_cham_tay"] == 2
+    assert row["tien_do_cham_tay"] == pytest.approx(2 / 7)
 
 
 def test_metrics_change_when_human_label_changes():
@@ -205,18 +207,34 @@ def test_zero_denominator_shows_no_data():
 
 # --- Số liệu tạm và tỷ lệ trùng nhãn ------------------------------------------
 
-from audit.hallucination import agreement, fmt_agreement, grading_progress, provisional_warning  # noqa: E402
+from audit.hallucination import (  # noqa: E402
+    agreement, fmt_agreement, grading_progress, needs_review, provisional_warning)
+
+
+def test_needs_review_selects_traps_and_doubtful_real_answers():
+    assert needs_review(h("bay", "bia"))
+    assert needs_review(h("bay", "tu_choi"))
+    assert needs_review(h("that", "sai"))
+    assert needs_review(h("that", "tu_choi"))
+    assert not needs_review(h("that", "dung"))                     # tin nhãn máy
+    assert not needs_review(h("bay", None, error="lỗi", raw=""))   # không có gì để chấm
+    assert not needs_review(h("that", None, raw="   "))
+    # Xét theo nhãn máy: chấm người rồi vẫn là câu cần chấm (tập câu cố định).
+    assert needs_review(h("that", "sai", nhan_nguoi="dung"))
+    assert not needs_review(h("that", "dung", nhan_nguoi="sai"))
 
 
 def test_provisional_warning_until_fully_graded():
-    data = [h("bay", "bia"), h("bay", "tu_choi", nhan_nguoi="bia"),
-            h("that", "dung"), h("bay", None, error="lỗi", raw="")]  # câu lỗi không tính
+    data = [h("bay", "bia"), h("bay", "tu_choi", nhan_nguoi="bia"), h("that", "sai"),
+            h("that", "dung"),                    # máy gán đúng → không cần chấm
+            h("bay", None, error="lỗi", raw="")]  # câu lỗi không tính
     assert grading_progress(data) == (1, 3)
     assert provisional_warning(data) == "SỐ LIỆU TẠM: mới chấm tay 1/3 câu"
     for r in data[:3]:
         r["nhan_nguoi"] = r["nhan_nguoi"] or r["nhan_may"]
-    assert provisional_warning(data) is None
+    assert provisional_warning(data) is None      # câu thật "đúng" chưa chấm vẫn đủ
     assert provisional_warning([]) is None
+    assert provisional_warning([h("that", "dung")]) is None  # không có câu nào cần chấm
 
 
 def test_agreement_only_counts_graded_answers():
