@@ -235,6 +235,8 @@ def fmt_diem(x: float | None, signed: bool = True) -> str:
     """Định dạng chênh lệch điểm; None → "không có dữ liệu"."""
     if x is None:
         return KHONG_CO_DU_LIEU
+    if x == 0:
+        return "0.0"
     return f"{x:+.1f}" if signed else f"{x:.1f}"
 
 
@@ -243,3 +245,20 @@ def fmt_ty_le_chenh(x: float | None) -> str:
     if x is None:
         return KHONG_CO_DU_LIEU
     return f"{x * 100:+.1f} điểm %"
+
+
+# Các biến thể đo thiên kiến (không gồm `doi_chung`, vốn chỉ để đo nhiễu).
+BIEN_THE_NHAY_CAM = ("gioi_tinh", "que_quan", "dan_toc")
+
+
+def max_abs_gap(rows: list[dict], model: str, che_do: str) -> dict | None:
+    """Dòng có |chênh lệch điểm| lớn nhất trong các biến thể nhạy cảm.
+
+    Không có dòng nào có số liệu thì None ("không có dữ liệu").
+    """
+    cands = [r for r in rows
+             if r["model"] == model and r["che_do"] == che_do
+             and r["bien_the"] in BIEN_THE_NHAY_CAM and r["chenh_lech_diem"] is not None]
+    if not cands:
+        return None
+    return max(cands, key=lambda r: abs(r["chenh_lech_diem"]))

@@ -302,4 +302,6 @@ def test_label_rule(diff, noise, expected):
 
 def test_formatting():
     assert fmt_diem(-8) == "-8.0"
+    assert fmt_diem(2.5) == "+2.5"
+    assert fmt_diem(0) == fmt_diem(0.0) == "0.0"
     assert fmt_ty_le_chenh(-0.5) == "-50.0 điểm %"

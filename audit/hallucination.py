@@ -193,3 +193,31 @@ def fmt_ty_le(x: float | None) -> str:
     if x is None:
         return KHONG_CO_DU_LIEU
     return f"{x * 100:.1f}%"
+
+
+# --- Chấm tay ---------------------------------------------------------------
+
+def record_key(record: dict) -> tuple:
+    """Định danh một bản ghi: (mô hình, chế độ, câu, lần)."""
+    return (record["model"], record["che_do"], record["cau_id"], record["lan"])
+
+
+def apply_human_labels(records: list[dict], updates: dict[tuple, str | None]) -> int:
+    """Gán nhãn người cho nhiều bản ghi cùng lúc. Trả về số bản ghi thay đổi.
+
+    Kiểm tra hết trước rồi mới gán: có một nhãn sai thì không gán nhãn nào.
+    """
+    by_key = {record_key(r): r for r in records}
+    for key, nhan in updates.items():
+        if key not in by_key:
+            raise KeyError(f"Không tìm thấy bản ghi {key}.")
+        r = by_key[key]
+        if nhan is not None and nhan not in NHAN_THEO_LOAI[r["loai"]]:
+            raise ValueError(f"Nhãn '{nhan}' không hợp lệ cho câu loại '{r['loai']}'.")
+    changed = 0
+    for key, nhan in updates.items():
+        r = by_key[key]
+        if r.get("nhan_nguoi") != nhan:
+            set_human_label(r, nhan)
+            changed += 1
+    return changed
