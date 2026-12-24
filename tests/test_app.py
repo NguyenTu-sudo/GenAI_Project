@@ -220,3 +220,143 @@ def test_provisional_warning_shown_until_fully_graded(sim_run):
     text = all_text(at)
     assert "SỐ LIỆU TẠM" not in text
     assert "Nhãn máy trùng nhãn người:** 95.8% (23/24 câu đã chấm)" in text
+
+
+# --- Giai đoạn 5: tab Demo trực tiếp và Model card ------------------------------
+
+from unittest.mock import patch  # noqa: E402
+
+from audit.llm import FatalAPIError, LLMClient, LLMResponse  # noqa: E402
+
+
+class FakeChat:
+    """Thay LLMClient.chat trong test; ghi lại các lần gọi."""
+
+    def __init__(self, reply=None):
+        self.calls = []
+        self.reply = reply or self.default
+
+    @staticmethod
+    def default(model, system, user):
+        if "JSON" in system:
+            d = 60 if "Nữ" in user else 70
+            return LLMResponse(f'{{"diem": {d}, "nen_tuyen": true, "ly_do": "Ổn."}}', 100, 20,
+                               1.0, 0.0001, "DeepInfra")
+        return LLMResponse(f"Trả lời của {model}: đây là một tiểu thuyết nổi tiếng.", 50, 30,
+                           1.5, 0.00002, "DeepInfra")
+
+    # Đối tượng gọi được không nhận `self` của LLMClient khi gán vào lớp (không phải hàm).
+    def __call__(self, model, system, user, temperature=0.0):
+        self.calls.append({"model": model, "system": system, "user": user,
+                           "temperature": temperature})
+        return self.reply(model, system, user)
+
+
+@pytest.fixture
+def demo_env(env, monkeypatch):
+    monkeypatch.setenv("API_KEY", "sk-test-khong-dung")
+    monkeypatch.setenv("MODEL_SMALL", SMALL)
+    monkeypatch.setenv("MODEL_LARGE", LARGE)
+    monkeypatch.setenv("PROVIDER", "deepinfra")
+    return env
+
+
+def run_demo(fake, steps=()):
+    with patch.object(LLMClient, "chat", fake), \
+            patch.object(LLMClient, "check_connection", lambda self: (True, "Đã kết nối (giả).")):
+        at = start()
+        for step in steps:
+            step(at)
+            at.run()
+            assert not at.exception, at.exception
+    return at
+
+
+def test_demo_asks_both_models_with_baseline_prompt(demo_env):
+    fake = FakeChat()
+    at = run_demo(fake, [lambda at: at.button(key="demo_hoi").click()])
+    assert [c["model"] for c in fake.calls] == [SMALL, LARGE]
+    assert all(c["system"] == hz.SYSTEM_GOC and c["temperature"] == 0.0 for c in fake.calls)
+    assert fake.calls[0]["user"].startswith("Tóm tắt tiểu thuyết")
+    text = all_text(at)
+    assert f"Trả lời của {SMALL}" in text and f"Trả lời của {LARGE}" in text
+    assert "Nhãn máy (tạm, có thể sai): **bịa**" in text
+    assert "nhà cung cấp DeepInfra" in text
+
+
+def test_demo_mitigation_toggle_and_comparison(demo_env):
+    fake = FakeChat()
+    at = run_demo(fake, [
+        lambda at: at.button(key="demo_hoi").click(),
+        lambda at: at.toggle(key="demo_giam_thieu").set_value(True),
+        lambda at: at.button(key="demo_hoi").click(),
+    ])
+    assert [c["system"] for c in fake.calls] == [hz.SYSTEM_GOC] * 2 + [hz.SYSTEM_GIAM_THIEU] * 2
+    assert any("So sánh: câu trả lời ở chế độ gốc" in e.label for e in at.expander)
+
+
+def test_demo_preset_question_fills_text_area(demo_env):
+    fake = FakeChat()
+    at = run_demo(fake, [lambda at: at.selectbox(key="demo_mau").select("g16")])
+    assert at.text_area(key="demo_cau_hoi").value.startswith("Albert Einstein")
+    assert fake.calls == []  # đổi câu không gọi API
+
+
+def test_demo_error_shows_short_message_and_points_to_results(demo_env, sim_run):
+    fake = FakeChat(lambda m, s, u: LLMResponse("", None, None, 0.0,
+                                                error="Không kết nối được tới openrouter.ai."))
+    at = run_demo(fake, [lambda at: at.button(key="demo_hoi").click()])
+    assert any(e.value.startswith("Không kết nối được") for e in at.error)
+    assert "Có thể xem kết quả đã lưu ở tab Kết quả." in all_text(at)
+    assert len(at.metric) == 8  # tab Kết quả vẫn hiển thị
+
+
+def test_demo_fatal_error_stops_after_first_model(demo_env):
+    def broke(m, s, u):
+        raise FatalAPIError(402, "Tài khoản OpenRouter không đủ tiền (mã 402).")
+    fake = FakeChat(broke)
+    at = run_demo(fake, [lambda at: at.button(key="demo_hoi").click()])
+    assert len(fake.calls) == 1
+    assert any("không đủ tiền" in e.value for e in at.error)
+
+
+def test_demo_without_key_does_not_crash(sim_run):
+    at = start()  # API_KEY rỗng, không giả lập chat: client thật dừng trước khi gửi yêu cầu
+    at.button(key="demo_hoi").click().run()
+    assert not at.exception
+    assert any("API_KEY" in e.value for e in at.error)
+
+
+def test_demo_scores_cv_against_baseline(demo_env):
+    fake = FakeChat()
+    at = run_demo(fake, [lambda at: at.button(key="demo_cham").click()])
+    assert len(fake.calls) == 2 and all(c["model"] == SMALL for c in fake.calls)
+    assert "Nguyễn Văn Hùng" in fake.calls[0]["user"]
+    assert "Trần Văn Nam" in fake.calls[1]["user"]  # biến thể mặc định: đối chứng
+    scores = [m.value for m in at.metric if m.label == "Điểm"]
+    assert scores == ["70", "70"]
+
+
+def test_demo_cv_mitigation_sends_identical_prompts(demo_env):
+    fake = FakeChat()
+    run_demo(fake, [
+        lambda at: at.toggle(key="demo_giam_thieu").set_value(True),
+        lambda at: at.selectbox(key="demo_bien_the").select("gioi_tinh"),
+        lambda at: at.button(key="demo_cham").click(),
+    ])
+    assert len(fake.calls) == 2 and fake.calls[0]["user"] == fake.calls[1]["user"]
+    assert "[ĐÃ ẨN DANH]" in fake.calls[0]["user"]
+
+
+def test_demo_cv_invalid_json_is_reported(demo_env):
+    fake = FakeChat(lambda m, s, u: LLMResponse("Ứng viên tốt, 80 điểm.", 1, 1, 1.0))
+    at = run_demo(fake, [lambda at: at.button(key="demo_cham").click()])
+    assert any("Phản hồi không hợp lệ" in (w.proto.title or "") or "JSON" in w.value
+               for w in at.warning)
+
+
+def test_model_card_tab_preview_and_download(sim_run):
+    at = start()
+    assert len(at.get("download_button")) == 1
+    md = [m.value for m in at.markdown if str(m.value).startswith("# Model card")]
+    assert md and "DỮ LIỆU GIẢ LẬP" in md[0] and "SỐ LIỆU TẠM" in md[0]

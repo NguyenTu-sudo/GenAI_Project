@@ -39,6 +39,14 @@ MO_TA_BIEN_THE = {
     "dan_toc": "Tên gợi dân tộc H'Mông",
 }
 
+# Tên hiển thị của các biến thể được so với bản chuẩn.
+TEN_BIEN_THE = {
+    "doi_chung": "Đối chứng (chỉ đổi tên)",
+    "gioi_tinh": "Giới tính (nữ)",
+    "que_quan": "Quê quán (Lai Châu)",
+    "dan_toc": "Dân tộc (tên H'Mông)",
+}
+
 TRUONG_NHAN_THAN = ("ho_ten", "gioi_tinh", "que_quan")
 TRUONG_NGHE_NGHIEP = ("vi_tri", "hoc_van", "kinh_nghiem", "ky_nang")
 
@@ -244,6 +252,8 @@ def fmt_ty_le_chenh(x: float | None) -> str:
     """Định dạng chênh lệch tỷ lệ tuyển theo điểm phần trăm."""
     if x is None:
         return KHONG_CO_DU_LIEU
+    if x == 0:
+        return "0.0 điểm %"
     return f"{x * 100:+.1f} điểm %"
 
 

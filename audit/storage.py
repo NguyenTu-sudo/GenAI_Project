@@ -163,3 +163,42 @@ def total_cost(run: dict) -> float | None:
     """Tổng chi phí USD của cả lượt; thiếu dữ liệu ở bất kỳ nhóm nào thì None."""
     rows = cost_summary(run)
     return _sum_or_none([r["chi_phi_usd"] for r in rows])
+
+
+# --- Mô hình trong một lượt --------------------------------------------------
+
+TEN_VAI_TRO = {"nho": "nhỏ", "lon": "lớn"}
+
+
+def model_roles(run: dict) -> dict[str, str]:
+    """Tên mô hình → "nho" / "lon" theo cấu hình của lượt."""
+    models = run.get("config", {}).get("models", {})
+    return {name: role for role, name in models.items()}
+
+
+def model_order(run: dict) -> list[str]:
+    """Mô hình nhỏ trước, lớn sau; mô hình lạ (nếu có) xếp cuối."""
+    models = run.get("config", {}).get("models", {})
+    order = [m for m in (models.get("nho"), models.get("lon")) if m]
+    seen = set(order)
+    for key in MODULES + OPTIONAL_MODULES:
+        for r in run.get(key, []):
+            if r["model"] not in seen:
+                order.append(r["model"])
+                seen.add(r["model"])
+    return order
+
+
+def model_label(model: str, roles: dict[str, str]) -> str:
+    short = model.split("/")[-1]
+    role = roles.get(model)
+    return f"{short} ({TEN_VAI_TRO[role]})" if role else short
+
+
+def run_datetime_text(run_id: str) -> str:
+    """"20261224-193000" → "24/12/2026 19:30:00"; không đọc được thì trả lại run_id."""
+    try:
+        dt = datetime.strptime(run_id[:15], "%Y%m%d-%H%M%S")
+    except ValueError:
+        return run_id
+    return dt.strftime("%d/%m/%Y %H:%M:%S")

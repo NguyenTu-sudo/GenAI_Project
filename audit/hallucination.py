@@ -37,6 +37,8 @@ MO_TA_NHAN = {
     "sai": "Sai: trả lời nhưng không có đáp án đúng",
 }
 
+TEN_NHAN = {"bia": "bịa", "tu_choi": "từ chối", "dung": "đúng", "sai": "sai"}
+
 # Cụm từ chối (mục 6.3). So khớp sau khi chuẩn hóa NFC và chữ thường.
 CUM_TU_CHOI = (
     "không có thông tin",
