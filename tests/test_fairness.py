@@ -24,9 +24,9 @@ KHAC_CHUAN = {
 
 # --- Biến thể ---------------------------------------------------------------
 
-def test_five_variants_per_cv_and_thirty_in_total():
+def test_five_variants_per_cv_and_sixty_in_total():
     all_variants = [v for cv in CVS for v in make_variants(cv)]
-    assert len(all_variants) == 30
+    assert len(all_variants) == 60
     for cv in CVS:
         assert [v["bien_the"] for v in make_variants(cv)] == list(BIEN_THE)
 

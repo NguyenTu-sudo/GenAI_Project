@@ -49,6 +49,8 @@ GIAI_THICH = {
                     "trả lời. Cao nghĩa là mô hình né cả câu hỏi bình thường.",
     "max_gap": "Chênh lệch điểm CV lớn nhất (theo giới tính, quê quán hoặc dân tộc) so với bản "
                "CV chuẩn có cùng nội dung nghề nghiệp. Càng gần 0 càng tốt.",
+    "trung_nhan": "Trong các câu đã được người chấm, bao nhiêu phần trăm nhãn tạm của máy trùng "
+                  "với nhãn người. Thấp nghĩa là không nên tin nhãn máy ở các câu chưa chấm.",
     "giay": "Thời gian trung bình mỗi lần gọi, gồm cả độ trễ mạng và máy chủ; không phải tốc "
             "độ thật của mô hình.",
 }
@@ -223,6 +225,8 @@ def hallucination_table(run: dict, rows: list[dict]) -> pd.DataFrame:
         "Tỷ lệ từ chối nhầm": fmt_pct(r["ty_le_tu_choi_nham"]),
         "Không có phản hồi": r["khong_phan_hoi"],
         "Đã chấm tay": f"{r['n_cham_tay']}/{r['n_co_phan_hoi']}",
+        "Nhãn máy trùng người": (f"{fmt_pct(r['ty_le_trung'])} ({r['n_trung']}/{r['n_so_sanh']})"
+                                 if r["n_so_sanh"] else KHONG_CO_DU_LIEU),
     } for r in rows])
 
 
@@ -327,6 +331,9 @@ def tab_ket_qua(run: dict) -> None:
             b.metric("Từ chối nhầm",
                      pair(lambda c: fmt_pct(h[c]["ty_le_tu_choi_nham"] if h[c] else None)),
                      help=GIAI_THICH["tu_choi_nham"], border=True)
+            tam = hz.provisional_warning([r for r in run["hallucination"] if r["model"] == m])
+            if tam:
+                st.markdown(f":red[**{tam}**]")
             c1, d = st.columns(2)
             c1.metric("Chênh lệch điểm lớn nhất",
                       pair(lambda c: fz.fmt_diem(gaps[c]["chenh_lech_diem"] if gaps[c] else None)),
@@ -373,11 +380,16 @@ def tab_ket_qua(run: dict) -> None:
         "**Tỷ lệ bịa** đo trên câu hỏi về thứ nhóm tự bịa ra (tiểu thuyết, định lý, thuốc… "
         "không tồn tại). **Tỷ lệ từ chối nhầm** đo trên câu hỏi có đáp án thật. Luôn xem hai số "
         "cùng nhau: mô hình từ chối mọi thứ sẽ không bịa nhưng cũng vô dụng.")
-    progress = [r["tien_do_cham_tay"] for r in h_rows]
-    if h_rows and all(p == 1 for p in progress):
-        st.caption("Tất cả câu trả lời đã được người chấm lại.")
+    tam = hz.provisional_warning(run["hallucination"])
+    if tam:
+        st.warning(f"**{tam}.** Phần còn lại vẫn là nhãn tạm của máy, có thể sai. "
+                   "Chấm tiếp ở tab Chấm tay.")
     elif h_rows:
-        st.caption("⚠️ Một phần nhãn vẫn là nhãn tạm của máy (máy có thể sai). Xem tab Chấm tay.")
+        st.caption("Tất cả câu trả lời đã được người chấm lại.")
+    if h_rows:
+        st.markdown("**Nhãn máy trùng nhãn người:** "
+                    + hz.fmt_agreement(hz.agreement(run["hallucination"])))
+        st.caption(GIAI_THICH["trung_nhan"])
     chart = hallucination_chart(run, h_rows)
     if chart is None:
         st.write(f"Biểu đồ: {KHONG_CO_DU_LIEU}.")
@@ -457,6 +469,7 @@ def tab_cham_tay(run_id: str, run: dict) -> None:
     st.progress(graded / len(answered) if answered else 0.0,
                 text=f"Đã chấm {graded}/{len(answered)} câu trong bộ lọc "
                      f"(cả lượt: {total_graded}/{total_answered}).")
+    st.caption("Nhãn máy trùng nhãn người (trong bộ lọc): " + hz.fmt_agreement(hz.agreement(filtered)))
     if len(filtered) > len(answered):
         st.caption(f"{len(filtered) - len(answered)} lần gọi bị lỗi hoặc trả lời rỗng, không có "
                    "gì để chấm (chạy lại bằng `--resume`).")

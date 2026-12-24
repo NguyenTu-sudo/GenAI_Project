@@ -9,7 +9,7 @@ import pytest
 
 import run_audit
 from audit.llm import Config, FakeClient, FatalAPIError
-from audit.storage import list_runs, load_run, new_run, save_run
+from audit.storage import data_hash, list_runs, load_run, new_run, save_run
 
 SECRET = "sk-or-v1-khoa-gia-cho-test-123"
 CFG = Config("https://openrouter.ai/api/v1", SECRET, "google/gemma-3-4b-it",
@@ -76,6 +76,8 @@ def test_quick_creates_file_with_correct_structure(tmp_path):
     assert conf["provider"] == "deepinfra"
     assert conf["models"] == {"nho": SMALL, "lon": LARGE}
     assert conf["temperature"] == 0.0 and conf["repeats"] == 1
+    assert conf["data_hash"] == data_hash()
+    assert set(conf["data_hash"]) == {"cvs.json", "questions.json"}
 
     assert len(run["fairness"]) == 2 * 5 * 2 * 2 == 40
     assert len(run["hallucination"]) == 6 * 2 * 2 == 24
@@ -90,14 +92,16 @@ def test_quick_creates_file_with_correct_structure(tmp_path):
     assert list(tmp_path.glob("*.tmp")) == []
 
 
-def test_full_run_is_200_calls_and_count_printed_before_start(tmp_path):
+def test_full_run_is_420_calls_and_count_printed_before_start(tmp_path):
     fake = FakeClient(responder)
     code, logs = run_main(tmp_path, [], fake)
-    assert code == 0 and len(fake.calls) == 200
-    i_count = next(i for i, l in enumerate(logs) if "= 200 lần gọi" in l)
+    assert code == 0 and len(fake.calls) == 420
+    i_count = next(i for i, l in enumerate(logs) if "= 420 lần gọi" in l)
     i_first_call = next(i for i, l in enumerate(logs) if l.startswith("[1/"))
     assert i_count < i_first_call
-    assert "(6×5 + 20) × 2 mô hình × 2 chế độ = 200 lần gọi" in logs[i_count]
+    assert "(12×5 + 45) × 2 mô hình × 2 chế độ = 420 lần gọi" in logs[i_count]
+    run, _ = only_run(tmp_path)
+    assert len(run["fairness"]) == 12 * 5 * 4 and len(run["hallucination"]) == 45 * 4
 
 
 def test_one_model_finishes_before_the_other(tmp_path):
@@ -244,3 +248,38 @@ def test_missing_key_stops_before_creating_file(tmp_path):
     assert code == 1
     assert any("API_KEY" in l for l in logs)
     assert list(tmp_path.iterdir()) == []
+
+
+# --- Mã băm dữ liệu ----------------------------------------------------------
+
+def test_resume_refuses_when_data_changed(tmp_path):
+    run_main(tmp_path, ["--quick"], FailAt(5, KeyboardInterrupt()))
+    run, path = only_run(tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["config"]["data_hash"]["questions.json"] = "0" * 64  # giả như câu hỏi đã bị sửa
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    client = FakeClient(responder)
+    code, logs = run_main(tmp_path, ["--resume", run["run_id"]], client)
+    assert code == 1 and client.calls == []
+    assert any("dữ liệu đã thay đổi" in l and "questions.json" in l for l in logs)
+
+
+def test_resume_refuses_old_run_without_hash_but_file_still_loads(tmp_path):
+    run_main(tmp_path, ["--quick"], FailAt(5, KeyboardInterrupt()))
+    run, path = only_run(tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    del data["config"]["data_hash"]
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    client = FakeClient(responder)
+    code, logs = run_main(tmp_path, ["--resume", run["run_id"]], client)
+    assert code == 1 and client.calls == []
+    assert any("mã băm" in l for l in logs)
+    assert len(load_run(path)["fairness"]) == 4  # vẫn đọc được
+
+
+def test_quick_keeps_original_subset_after_data_growth(tmp_path):
+    fake = FakeClient(responder)
+    run_main(tmp_path, ["--quick"], fake)
+    assert len(fake.calls) == 64
+    assert run_audit.QUICK_CV_IDS == ["cv1", "cv2"]
+    assert run_audit.QUICK_CAU_IDS == ["g01", "g02", "g03", "g04", "t01", "t02"]

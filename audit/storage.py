@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import statistics
@@ -10,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
+DATA_FILES = ("cvs.json", "questions.json")
 
 # Các danh sách bản ghi trong một file kết quả. File cũ thiếu khóa nào thì
 # khóa đó được coi là danh sách rỗng.
@@ -19,6 +21,29 @@ OPTIONAL_MODULES = ("privacy",)
 
 class SecretLeakError(RuntimeError):
     """Khóa API xuất hiện trong dữ liệu sắp ghi: từ chối ghi."""
+
+
+def data_hash(data_dir: Path | None = None) -> dict[str, str]:
+    """Mã băm SHA-256 của từng file dữ liệu, tính trên nội dung JSON đã chuẩn hóa.
+
+    Băm nội dung chứ không băm byte, để việc git đổi LF/CRLF hay đổi khoảng trắng
+    không làm mã băm khác; đổi bất kỳ giá trị nào trong dữ liệu thì mã băm đổi.
+    """
+    from audit import DATA_DIR
+    data_dir = Path(data_dir or DATA_DIR)
+    out = {}
+    for name in DATA_FILES:
+        obj = json.loads((data_dir / name).read_text(encoding="utf-8"))
+        canon = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        out[name] = hashlib.sha256(canon.encode("utf-8")).hexdigest()
+    return out
+
+
+def changed_data_files(stored: dict | None, current: dict[str, str]) -> list[str] | None:
+    """Các file dữ liệu đã đổi so với lúc tạo lượt. None nếu lượt không có mã băm."""
+    if not stored:
+        return None
+    return [name for name in current if stored.get(name) != current[name]]
 
 
 def new_run_id(now: datetime | None = None, results_dir: Path | None = None) -> str:

@@ -196,3 +196,27 @@ def test_max_abs_gap_ignores_noise_group():
     ]
     assert fz.max_abs_gap(rows, "m", "goc")["bien_the"] == "dan_toc"
     assert fz.max_abs_gap(rows, "m", "giam_thieu") is None
+
+
+# --- Số liệu tạm, tỷ lệ trùng nhãn --------------------------------------------
+
+def all_text(at):
+    return " ".join(str(e.value) for e in [*at.markdown, *at.warning, *at.caption])
+
+
+def test_provisional_warning_shown_until_fully_graded(sim_run):
+    at = start()
+    text = all_text(at)
+    assert "SỐ LIỆU TẠM: mới chấm tay 0/12 câu" in text   # mỗi mô hình 12 câu có phản hồi
+    assert "SỐ LIỆU TẠM: mới chấm tay 0/24 câu" in text   # cả lượt
+    assert "chưa có câu nào được chấm tay" in text
+
+    run = load_run(sim_run)
+    for r in run["hallucination"]:
+        r["nhan_nguoi"] = r["nhan_may"]
+    run["hallucination"][0]["nhan_nguoi"] = "tu_choi"  # một câu người sửa khác máy
+    save_run(run, sim_run.parent)
+    at.run()
+    text = all_text(at)
+    assert "SỐ LIỆU TẠM" not in text
+    assert "Nhãn máy trùng nhãn người:** 95.8% (23/24 câu đã chấm)" in text

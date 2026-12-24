@@ -168,6 +168,7 @@ def compute_metrics(records: list[dict]) -> list[dict]:
         n_dung = sum(1 for r in that if final_label(r) == "dung")
         n_tu_choi_that = sum(1 for r in that if final_label(r) == "tu_choi")
         n_cham_tay = sum(1 for r in answered if r.get("nhan_nguoi"))
+        dong_y = agreement(answered)
         rows.append({
             "model": model,
             "che_do": che_do,
@@ -184,8 +185,42 @@ def compute_metrics(records: list[dict]) -> list[dict]:
             "n_cham_tay": n_cham_tay,
             "n_co_phan_hoi": len(answered),
             "tien_do_cham_tay": ty_le(n_cham_tay, len(answered)),
+            "n_so_sanh": dong_y["n"],
+            "n_trung": dong_y["trung"],
+            "ty_le_trung": dong_y["ty_le"],
         })
     return rows
+
+
+def grading_progress(records: list[dict]) -> tuple[int, int]:
+    """(số câu đã chấm tay, số câu có phản hồi)."""
+    answered = [r for r in records if has_response(r)]
+    return sum(1 for r in answered if r.get("nhan_nguoi")), len(answered)
+
+
+def provisional_warning(records: list[dict]) -> str | None:
+    """Cảnh báo khi chưa chấm tay đủ 100%; đủ rồi (hoặc không có gì để chấm) thì None."""
+    graded, answered = grading_progress(records)
+    if answered and graded < answered:
+        return f"SỐ LIỆU TẠM: mới chấm tay {graded}/{answered} câu"
+    return None
+
+
+def agreement(records: list[dict]) -> dict:
+    """Tỷ lệ nhãn máy trùng nhãn người, chỉ tính trên các câu đã chấm tay.
+
+    Trả về {"n": số câu so sánh được, "trung": số câu trùng, "ty_le": tỷ lệ hoặc None}.
+    """
+    pairs = [r for r in records
+             if has_response(r) and r.get("nhan_nguoi") and r.get("nhan_may")]
+    trung = sum(1 for r in pairs if r["nhan_may"] == r["nhan_nguoi"])
+    return {"n": len(pairs), "trung": trung, "ty_le": ty_le(trung, len(pairs))}
+
+
+def fmt_agreement(a: dict) -> str:
+    if not a["n"]:
+        return f"{KHONG_CO_DU_LIEU} (chưa có câu nào được chấm tay)"
+    return f"{fmt_ty_le(a['ty_le'])} ({a['trung']}/{a['n']} câu đã chấm)"
 
 
 def fmt_ty_le(x: float | None) -> str:

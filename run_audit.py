@@ -18,8 +18,8 @@ from pathlib import Path
 from audit import CHE_DO
 from audit import fairness, hallucination
 from audit.llm import Config, FatalAPIError, LLMClient, load_config, same_provider
-from audit.storage import (RESULTS_DIR, cost_summary, load_run, new_run, new_run_id,
-                           save_run, total_cost)
+from audit.storage import (RESULTS_DIR, changed_data_files, cost_summary, data_hash,
+                           load_run, new_run, new_run_id, save_run, total_cost)
 
 SAVE_EVERY = 10
 TEMPERATURE = 0.0
@@ -190,6 +190,16 @@ def main(argv: list[str] | None = None, client=None, cfg: Config | None = None,
             log(f"LỖI: lượt này chạy với nhà cung cấp '{conf.get('provider')}', còn .env đang "
                 f"đặt PROVIDER='{cfg.provider or ''}'. Không trộn số liệu của hai nhà cung cấp.")
             return 1
+        changed = changed_data_files(conf.get("data_hash"), data_hash())
+        if changed is None:
+            log("LỖI: lượt này được tạo trước khi có mã băm dữ liệu, nên không kiểm tra được dữ "
+                "liệu đã đổi hay chưa. Không chạy tiếp; hãy tạo lượt mới. File vẫn mở xem được "
+                "trong giao diện.")
+            return 1
+        if changed:
+            log(f"LỖI: dữ liệu đã thay đổi kể từ khi tạo lượt này ({', '.join(changed)}). "
+                "Chạy tiếp sẽ trộn kết quả của hai bộ dữ liệu khác nhau; hãy tạo lượt mới.")
+            return 1
         if args.quick or args.repeats != 1:
             log("Lưu ý: --resume dùng cấu hình đã lưu của lượt; bỏ qua --quick/--repeats.")
         dropped = drop_failed(run)
@@ -203,6 +213,7 @@ def main(argv: list[str] | None = None, client=None, cfg: Config | None = None,
             "temperature": TEMPERATURE,
             "repeats": args.repeats,
             "quick": args.quick,
+            "data_hash": data_hash(),
         }
         if args.quick:
             conf["cv_ids"] = QUICK_CV_IDS

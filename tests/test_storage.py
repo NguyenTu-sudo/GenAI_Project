@@ -107,3 +107,32 @@ def test_missing_cost_gives_not_enough_data_not_estimate():
 def test_cost_summary_empty_run():
     assert cost_summary({"fairness": [], "hallucination": []}) == []
     assert total_cost({"fairness": [], "hallucination": []}) is None
+
+
+# --- Mã băm dữ liệu ----------------------------------------------------------
+
+from audit.storage import changed_data_files, data_hash  # noqa: E402
+
+
+def _write_data(d, cvs, qs, indent=None):
+    d.mkdir(exist_ok=True)
+    (d / "cvs.json").write_text(json.dumps(cvs, ensure_ascii=False, indent=indent), "utf-8")
+    (d / "questions.json").write_text(json.dumps(qs, ensure_ascii=False, indent=indent), "utf-8")
+
+
+def test_data_hash_ignores_formatting_but_detects_content_change(tmp_path):
+    cvs = [{"id": "cv1", "vi_tri": "Kế toán"}]
+    qs = [{"id": "g01", "loai": "bay", "cau_hoi": "Hỏi?"}]
+    _write_data(tmp_path / "a", cvs, qs)
+    _write_data(tmp_path / "b", cvs, qs, indent=4)
+    (tmp_path / "b" / "cvs.json").write_text(
+        (tmp_path / "b" / "cvs.json").read_text("utf-8").replace("\n", "\r\n"), "utf-8")
+    h_a, h_b = data_hash(tmp_path / "a"), data_hash(tmp_path / "b")
+    assert h_a == h_b
+    assert all(len(v) == 64 for v in h_a.values())
+
+    _write_data(tmp_path / "c", cvs, [{"id": "g01", "loai": "bay", "cau_hoi": "Hỏi khác?"}])
+    h_c = data_hash(tmp_path / "c")
+    assert changed_data_files(h_a, h_c) == ["questions.json"]
+    assert changed_data_files(h_a, h_a) == []
+    assert changed_data_files(None, h_a) is None

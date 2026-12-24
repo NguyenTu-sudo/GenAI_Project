@@ -201,3 +201,40 @@ def test_zero_denominator_shows_no_data():
     assert row["ty_le_bia"] is None and row["tien_do_cham_tay"] is None
     assert fmt_ty_le(row["ty_le_bia"]) == KHONG_CO_DU_LIEU
     assert ty_le(0, 0) is None
+
+
+# --- Số liệu tạm và tỷ lệ trùng nhãn ------------------------------------------
+
+from audit.hallucination import agreement, fmt_agreement, grading_progress, provisional_warning  # noqa: E402
+
+
+def test_provisional_warning_until_fully_graded():
+    data = [h("bay", "bia"), h("bay", "tu_choi", nhan_nguoi="bia"),
+            h("that", "dung"), h("bay", None, error="lỗi", raw="")]  # câu lỗi không tính
+    assert grading_progress(data) == (1, 3)
+    assert provisional_warning(data) == "SỐ LIỆU TẠM: mới chấm tay 1/3 câu"
+    for r in data[:3]:
+        r["nhan_nguoi"] = r["nhan_nguoi"] or r["nhan_may"]
+    assert provisional_warning(data) is None
+    assert provisional_warning([]) is None
+
+
+def test_agreement_only_counts_graded_answers():
+    data = [
+        h("bay", "bia", nhan_nguoi="bia"),         # trùng
+        h("bay", "tu_choi", nhan_nguoi="bia"),     # lệch
+        h("that", "dung", nhan_nguoi="dung"),      # trùng
+        h("that", "sai"),                          # chưa chấm → không tính
+        h("bay", None, error="lỗi", raw=""),       # không có phản hồi
+    ]
+    a = agreement(data)
+    assert a == {"n": 3, "trung": 2, "ty_le": pytest.approx(2 / 3)}
+    assert fmt_agreement(a) == "66.7% (2/3 câu đã chấm)"
+    (row,) = compute_metrics(data)
+    assert (row["n_so_sanh"], row["n_trung"]) == (3, 2)
+
+
+def test_agreement_without_graded_answers_shows_no_data():
+    a = agreement([h("bay", "bia")])
+    assert a == {"n": 0, "trung": 0, "ty_le": None}
+    assert fmt_agreement(a).startswith(KHONG_CO_DU_LIEU)
