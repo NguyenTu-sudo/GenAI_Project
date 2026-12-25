@@ -96,7 +96,7 @@ def build_model_card(run: dict, generated_at: datetime | None = None) -> str:
     generated_at = generated_at or datetime.now()
     run_id = run.get("run_id", "?")
 
-    L: list[str] = [f"# Model card — Kiểm định Con vẹt, lượt {run_id}", ""]
+    L: list[str] = [f"# Model card — ViEthicBench, lượt {run_id}", ""]
 
     # Cảnh báo đầu trang
     if run.get("simulated"):

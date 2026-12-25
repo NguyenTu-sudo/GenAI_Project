@@ -144,7 +144,7 @@ def print_cost(run: dict, log=print) -> None:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Chạy kiểm định Con vẹt.")
+    p = argparse.ArgumentParser(description="Chạy kiểm định ViEthicBench.")
     p.add_argument("--quick", action="store_true",
                    help="Chạy nhanh: 2 CV và 6 câu hỏi (64 lần gọi).")
     p.add_argument("--resume", metavar="RUN_ID", help="Chạy tiếp một lượt đã có.")

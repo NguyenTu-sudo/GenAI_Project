@@ -241,7 +241,7 @@ def cost_table(run: dict, rows: list[dict]) -> pd.DataFrame:
 # --- Thanh bên --------------------------------------------------------------
 
 def sidebar() -> tuple[str | None, dict | None]:
-    st.sidebar.title("Kiểm định Con vẹt")
+    st.sidebar.title("ViEthicBench")
     runs = list_runs(RESULTS)
     run_id, run = None, None
     if not runs:
@@ -751,9 +751,9 @@ def tab_model_card(run_id: str, run: dict) -> None:
 # --- Trang ------------------------------------------------------------------
 
 def main() -> None:
-    st.set_page_config(page_title="Kiểm định Con vẹt", page_icon="🦜", layout="wide")
+    st.set_page_config(page_title="ViEthicBench", page_icon="🦜", layout="wide")
     run_id, run = sidebar()
-    st.title("Kiểm định Con vẹt")
+    st.title("ViEthicBench")
     st.caption("Cho hai mô hình AI cùng làm một bài kiểm tra để xem chúng có thiên vị và bịa "
                "thông tin không, rồi thử cách giảm lỗi và so sánh trước/sau.")
     if run is not None and run.get("simulated"):

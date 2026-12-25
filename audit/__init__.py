@@ -1,4 +1,4 @@
-"""Kiểm định Con vẹt: các mô-đun đo."""
+"""ViEthicBench: các mô-đun đo."""
 
 from pathlib import Path
 

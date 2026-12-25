@@ -1,10 +1,12 @@
-# Kiểm định Con vẹt: bản thiết kế
+# ViEthicBench: bản thiết kế
 
 > **Thay đổi ngày 24/12/2026:** chuyển từ Qwen2.5 chạy bằng Ollama sang Gemma 3 qua OpenRouter. Các mục bị ảnh hưởng: 2, 4, 7, 8, 9, 11, 12, 14, 15. Dữ liệu, chỉ số và cách gán nhãn ở mục 5, 6 không đổi.
 >
 > **Thay đổi lần 2, cùng ngày:** tăng dữ liệu lên 12 CV, 30 câu bẫy, 15 câu thật (lượt đầy đủ 420 lần gọi; `--quick` giữ nguyên 64); lưu mã băm dữ liệu trong file kết quả và `--resume` từ chối chạy khi dữ liệu đã đổi; thêm cảnh báo "SỐ LIỆU TẠM" và tỷ lệ nhãn máy trùng nhãn người. Các mục bị ảnh hưởng: 1, 5.2, 6.1, 6.3, 8, 9, 10, 12, 16.6. Quy tắc gán nhãn máy (6 cụm từ chối) không đổi.
 >
 > **Thay đổi lần 3, cùng ngày:** chấm tay chỉ bắt buộc với **câu cần chấm** (mọi câu bẫy, và câu thật có nhãn máy `sai` hoặc `tu_choi`); tiến độ và cảnh báo "SỐ LIỆU TẠM" tính trên các câu này. Tab Chấm tay mặc định chỉ hiện câu cần chấm, ẩn cột nhãn máy, có bộ lọc "chưa chấm". Cả nhóm giữ một bộ nhãn người chung; bỏ yêu cầu hai người chấm độc lập và tỷ lệ đồng ý giữa người chấm, ghi thành hạn chế. Tỷ lệ nhãn máy trùng nhãn người giữ nguyên. Yêu cầu Python đổi thành 3.11+ vì Streamlit, pandas và Altair bản đã ghim cần 3.11. Các mục bị ảnh hưởng: 2, 6.3, 6.4, 9, 10, 12, 13, 15.
+>
+> **Thay đổi lần 4:** đổi tên công cụ từ "Kiểm định Con vẹt" thành **ViEthicBench** (tiêu đề giao diện, model card, README). Khái niệm "con vẹt ngẫu nhiên" (Bender và cộng sự, 2021) ở mục 14 giữ nguyên.
 
 Công cụ Streamlit kiểm định LLM bằng tiếng Việt, demo cho môn Nền tảng AI tạo sinh. Tài liệu này là yêu cầu để Claude Code triển khai theo từng giai đoạn ở mục 11.
 

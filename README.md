@@ -1,4 +1,4 @@
-# Kiểm định Con vẹt
+# ViEthicBench
 
 Công cụ Streamlit bằng tiếng Việt cho hai AI có sẵn làm cùng một bài kiểm tra, để xem chúng có **thiên vị** khi chấm CV và có **bịa thông tin** khi bị hỏi về thứ không có thật hay không. Công cụ so sánh mô hình nhỏ với mô hình lớn cùng họ, thử một biện pháp giảm thiểu đơn giản, rồi xuất dashboard và model card.
 
