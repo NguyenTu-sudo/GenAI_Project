@@ -224,7 +224,7 @@ def build_model_card(run: dict, generated_at: datetime | None = None) -> str:
           ""]
 
     # 6. Khuyến nghị
-    L += ["## 6. Khuyến nghị (theo quy tắc cố định)", ""]
+    L += ["## 6. Khuyến nghị", ""]
     if provisional:
         L += [f"> Khuyến nghị dưới đây dựa trên **số liệu tạm** ({provisional.split(': ')[1]}).",
               ""]

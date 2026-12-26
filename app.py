@@ -107,13 +107,17 @@ def fairness_chart(run: dict, rows: list[dict]) -> alt.FacetChart | None:
                  "n"],
         **enc,
     )
+    # Nhãn số cùng màu với cột của mô hình: đọc được trên cả nền sáng lẫn nền tối.
+    text_color = alt.Color("Mô hình:N", scale=color_scale(run), legend=None)
     pos = base.transform_filter("datum['Chênh lệch'] >= 0").mark_text(
-        align="left", dx=3, fontSize=11).encode(x="Chênh lệch:Q", text="Nhãn số:N", **enc)
+        align="left", dx=4, fontSize=13, fontWeight="bold").encode(
+        x="Chênh lệch:Q", text="Nhãn số:N", color=text_color, **enc)
     neg = base.transform_filter("datum['Chênh lệch'] < 0").mark_text(
-        align="right", dx=-3, fontSize=11).encode(x="Chênh lệch:Q", text="Nhãn số:N", **enc)
-    zero = base.mark_rule(color="#333", strokeWidth=1).encode(x=alt.datum(0))
+        align="right", dx=-4, fontSize=13, fontWeight="bold").encode(
+        x="Chênh lệch:Q", text="Nhãn số:N", color=text_color, **enc)
+    zero = base.mark_rule(color="#888888", strokeWidth=1).encode(x=alt.datum(0))
     return (alt.layer(bars, pos, neg, zero)
-            .properties(width=320, height=alt.Step(14))
+            .properties(width=440, height=alt.Step(24))
             .facet(column=alt.Column("Chế độ:N", sort=[TEN_CHE_DO[c] for c in CHE_DO],
                                      title=None))
             .resolve_scale(x="shared"))
@@ -149,7 +153,9 @@ def hallucination_chart(run: dict, rows: list[dict]) -> alt.FacetChart | None:
         tooltip=["Mô hình", "Chế độ", "Chỉ số", alt.Tooltip("Phần trăm:Q", format=".1f")],
         **enc,
     )
-    text = base.mark_text(dy=-6, fontSize=11).encode(y="Phần trăm:Q", text="Nhãn số:N", **enc)
+    text = base.mark_text(dy=-8, fontSize=13, fontWeight="bold").encode(
+        y="Phần trăm:Q", text="Nhãn số:N",
+        color=alt.Color("Mô hình:N", scale=color_scale(run), legend=None), **enc)
     return (alt.layer(bars, text)
             .properties(width=260, height=260)
             .facet(column=alt.Column("Chỉ số:N", sort=["Tỷ lệ bịa", "Tỷ lệ từ chối nhầm"],

@@ -1,0 +1,3 @@
+[theme]
+# Số trong các ô tóm tắt (st.metric); mặc định khoảng 2.25rem là quá to.
+metricValueFontSize = "1.6rem"
